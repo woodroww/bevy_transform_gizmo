@@ -1,6 +1,7 @@
 #![allow(clippy::type_complexity)]
 
 use bevy::asset::load_internal_asset;
+use bevy::picking::PickSet;
 use bevy::picking::backend::{HitData, PointerHits};
 use bevy::picking::focus::PickingInteraction;
 use bevy::picking::pointer::PointerId;
@@ -99,14 +100,14 @@ impl Plugin for TransformGizmoPlugin {
             (
                 update_gizmo_settings.in_set(TransformGizmoSystem::UpdateSettings),
                 /*
-                                hover_gizmo
-                                    .in_set(TransformGizmoSystem::Hover)
-                                    .in_set(PickSet::Backend)
-                                    .after(RaycastSystem::UpdateRaycast::<GizmoRaycastSet>),
-                                grab_gizmo
-                                    .in_set(TransformGizmoSystem::Grab)
-                                    .after(PickSet::Focus),
+                hover_gizmo
+                    .in_set(TransformGizmoSystem::Hover)
+                    .in_set(PickSet::Backend)
+                    .after(RaycastSystem::UpdateRaycast::<GizmoRaycastSet>),
                 */
+                grab_gizmo
+                    .in_set(TransformGizmoSystem::Grab)
+                    .after(PickSet::Focus),
             )
                 .chain()
                 .in_set(TransformGizmoSystem::InputsSet)
@@ -557,6 +558,7 @@ fn grab_gizmo(
     )>,
     initial_transform_query: Query<Entity, With<InitialTransform>>,
 ) {
+    info!("grab_gizmo");
     if mouse_button_input.just_pressed(MouseButton::Left) {
         for (mut gizmo, interaction, _transform) in gizmo_query.iter_mut() {
             if *interaction == PickingInteraction::Pressed {
@@ -627,6 +629,7 @@ fn place_gizmo(
         })
         .collect();
     let n_selected = selected.len();
+    info!("place_gizmo n_selected {}", n_selected);
     let transform_sum = selected.iter().fold(Vec3::ZERO, |acc, t| acc + *t);
     let centroid = transform_sum / n_selected as f32;
     // Set the gizmo's position and visibility
