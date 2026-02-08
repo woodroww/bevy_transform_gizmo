@@ -98,14 +98,14 @@ impl Plugin for TransformGizmoPlugin {
             (
                 update_gizmo_settings.in_set(TransformGizmoSystem::UpdateSettings),
                 /*
-                hover_gizmo
-                    .in_set(TransformGizmoSystem::Hover)
-                    .in_set(PickSet::Backend)
-                    .after(RaycastSystem::UpdateRaycast::<GizmoRaycastSet>),
-                grab_gizmo
-                    .in_set(TransformGizmoSystem::Grab)
-                    .after(PickSet::Focus),
-*/
+                                hover_gizmo
+                                    .in_set(TransformGizmoSystem::Hover)
+                                    .in_set(PickSet::Backend)
+                                    .after(RaycastSystem::UpdateRaycast::<GizmoRaycastSet>),
+                                grab_gizmo
+                                    .in_set(TransformGizmoSystem::Grab)
+                                    .after(PickSet::Focus),
+                */
             )
                 .chain()
                 .in_set(TransformGizmoSystem::InputsSet)
@@ -203,11 +203,28 @@ pub struct PickSelection {
     pub is_selected: bool,
 }
 
+pub fn ray_from_screenspace(
+    cursor_pos_screen: Vec2,
+    camera: &Camera,
+    camera_transform: &GlobalTransform,
+    window: &Window,
+) -> Option<Ray3d> {
+    let mut viewport_pos = cursor_pos_screen;
+    if let Some(viewport) = &camera.viewport {
+        viewport_pos -= viewport.physical_position.as_vec2() / window.scale_factor();
+    }
+    camera
+        .viewport_to_world(camera_transform, viewport_pos)
+        .ok()
+}
+
 /// Updates the position of the gizmo and selected meshes while the gizmo is being dragged.
 #[allow(clippy::type_complexity)]
 fn drag_gizmo(
-    mut trigger: Trigger<Pointer<Drag>>,
-    pick_cam: Query<&GizmoPickSource>,
+    mut drag: Trigger<Pointer<Drag>>,
+    mut ray_cast: MeshRayCast,
+    pick_cam: Query<(&Camera, &GlobalTransform), With<GizmoPickSource>>,
+    mut windows: Query<&mut Window, With<PrimaryWindow>>,
     mut gizmo_mut: Query<&mut TransformGizmo>,
     mut transform_query: Query<
         (
@@ -221,18 +238,42 @@ fn drag_gizmo(
     parent_query: Query<&GlobalTransform>,
     gizmo_query: Query<(&GlobalTransform, &PickingInteraction), With<TransformGizmo>>,
 ) {
-    let picking_camera = if let Some(cam) = pick_cam.iter().last() {
+    //pub type GizmoPickSource = bevy_mod_raycast::prelude::RaycastSource<GizmoRaycastSet>;
+    let (picking_camera, global_cam_tran) = if let Some(cam) = pick_cam.iter().last() {
         cam
     } else {
         // Not exactly one picking camera.
         return;
     };
-    let picking_ray = if let Some(ray) = picking_camera.get_ray() {
-        ray
-    } else {
-        // Picking camera does not have a ray.
+
+    let window = windows.single();
+
+    /*
+    pub struct Ray3d {
+        /// The origin of the ray.
+        pub origin: Vec3,
+        /// The direction of the ray.
+        pub direction: Dir3,
+    }
+    */
+
+    let pointer = drag.pointer_location.position;
+    let Some(picking_ray) = ray_from_screenspace(pointer, picking_camera, global_cam_tran, window)
+    else {
         return;
     };
+
+    let hits = ray_cast.cast_ray(picking_ray, &RayCastSettings::default());
+
+    /*
+        let picking_ray = if let Some(ray) = picking_camera.get_ray() {
+            ray
+        } else {
+            // Picking camera does not have a ray.
+            return;
+        };
+    */
+
     // Gizmo handle should project mouse motion onto the axis of the handle. Perpendicular motion
     // should have no effect on the handle. We can do this by projecting the vector from the handle
     // click point to mouse's current position, onto the axis of the direction we are dragging. See
@@ -281,12 +322,19 @@ fn drag_gizmo(
                 let vertical_vector = picking_ray.direction.cross(axis).normalize();
                 let plane_normal = axis.cross(vertical_vector).normalize();
                 let plane_origin = gizmo_origin;
-                let cursor_plane_intersection = if let Some(intesect_point) = picking_camera
-                    .get_ray()
-                    .and_then(|ray| intersect_plane(ray, plane_normal, plane_origin))
-                {
-                    intesect_point
-                } else {
+                /*
+                                let cursor_plane_intersection = if let Some(intesect_point) = picking_camera
+                                    .get_ray()
+                                    .and_then(|ray| intersect_plane(ray, plane_normal, plane_origin))
+                                {
+                                    intesect_point
+                                } else {
+                                    return;
+                                };
+                */
+                let Some(cursor_plane_intersection) =
+                    intersect_plane(picking_ray, plane_normal, plane_origin)
+                else {
                     return;
                 };
 
@@ -321,14 +369,12 @@ fn drag_gizmo(
             }
             TransformGizmoInteraction::TranslatePlane { normal, .. } => {
                 let plane_origin = gizmo_origin;
-                let cursor_plane_intersection = if let Some(intersection) = picking_camera
-                    .get_ray()
-                    .and_then(|ray| intersect_plane(ray, normal, plane_origin))
-                {
-                    intersection
-                } else {
+                let Some(cursor_plane_intersection) =
+                    intersect_plane(picking_ray, normal, plane_origin)
+                else {
                     return;
                 };
+
                 let drag_start = match gizmo.drag_start {
                     Some(drag_start) => drag_start,
                     None => {
@@ -351,12 +397,9 @@ fn drag_gizmo(
                 );
             }
             TransformGizmoInteraction::RotateAxis { original: _, axis } => {
-                let cursor_plane_intersection = if let Some(intersection) = picking_camera
-                    .get_ray()
-                    .and_then(|ray| intersect_plane(ray, axis.normalize(), gizmo_origin))
-                {
-                    intersection
-                } else {
+                let Some(cursor_plane_intersection) =
+                    intersect_plane(picking_ray, axis.normalize(), gizmo_origin)
+                else {
                     return;
                 };
                 let cursor_vector = (cursor_plane_intersection - gizmo_origin).normalize();

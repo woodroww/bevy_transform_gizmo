@@ -19,6 +19,7 @@ bevy = { version = "0.15.0", default-features = false, features = [
     "bevy_core_pipeline",
     "bevy_pbr",
     "bevy_picking",
+    "bevy_mesh_picking_backend",
 ] }
 
 [dev-dependencies]
@@ -30,4 +31,5 @@ bevy = { version = "0.15.0", default-features = false, features = [
     "ktx2",
     "zstd",
     "bevy_picking",
+    "bevy_mesh_picking_backend",
 ] }
