@@ -1,10 +1,8 @@
 use bevy::{prelude::*, window::PresentMode};
-use bevy_mod_picking::DefaultPickingPlugins;
-use bevy_transform_gizmo::TransformGizmoPlugin;
+use bevy_transform_gizmo::{GizmoPickSource, TransformGizmoPlugin};
 
 fn main() {
     App::new()
-        .insert_resource(Msaa::Sample4)
         .add_plugins((
             DefaultPlugins.set(WindowPlugin {
                 primary_window: Some(Window {
@@ -13,7 +11,6 @@ fn main() {
                 }),
                 ..default()
             }),
-            DefaultPickingPlugins,
             TransformGizmoPlugin::new(Quat::default()),
         ))
         .add_systems(Startup, setup)
@@ -28,14 +25,11 @@ fn setup(
 ) {
     // plane
     commands.spawn((
-        PbrBundle {
-            mesh: meshes.add(Plane3d::default()),
-            material: materials.add(Color::srgb(0.3, 0.5, 0.3)),
-            transform: Transform::from_translation(Vec3::new(0.0, -0.5, 0.0))
+        Mesh3d(meshes.add(Plane3d::default())),
+        MeshMaterial3d(materials.add(Color::srgb(0.3, 0.5, 0.3))),
+        Transform::from_translation(Vec3::new(0.0, -0.5, 0.0))
                 .with_scale(Vec3::splat(5.0)),
-            ..Default::default()
-        },
-        bevy_mod_picking::PickableBundle::default(),
+        //bevy_mod_picking::PickableBundle::default(),
         bevy_transform_gizmo::GizmoTransformable,
     ));
 
@@ -45,49 +39,37 @@ fn setup(
     // cube
     commands
         .spawn((
-            PbrBundle {
-                mesh: meshes.add(Cuboid::from_size(Vec3::splat(1.0))),
-                material: materials.add(StandardMaterial::from(red)),
-                transform: Transform::from_xyz(-1.0, 0.0, 0.0),
-                ..default()
-            },
-            bevy_mod_picking::PickableBundle::default(),
+            Mesh3d(meshes.add(Cuboid::from_size(Vec3::splat(1.0)))),
+            MeshMaterial3d(materials.add(StandardMaterial::from(red))),
+            Transform::from_xyz(-1.0, 0.0, 0.0),
+            //bevy_mod_picking::PickableBundle::default(),
             bevy_transform_gizmo::GizmoTransformable,
         ))
         .with_children(|commands| {
             commands.spawn((
-                PbrBundle {
-                    mesh: meshes.add(Cuboid::from_size(Vec3::splat(1.0))),
-                    material: materials.add(StandardMaterial::from(tan)),
-                    transform: Transform::from_xyz(1.0, 0.0, 0.0),
-                    ..default()
-                },
-                bevy_mod_picking::PickableBundle::default(),
+                Mesh3d(meshes.add(Cuboid::from_size(Vec3::splat(1.0)))),
+                MeshMaterial3d(materials.add(StandardMaterial::from(tan))),
+                Transform::from_xyz(1.0, 0.0, 0.0),
+                //bevy_mod_picking::PickableBundle::default(),
                 bevy_transform_gizmo::GizmoTransformable,
             ));
             commands.spawn((
-                PbrBundle {
-                    mesh: meshes.add(Cuboid::from_size(Vec3::splat(1.0))),
-                    material: materials.add(StandardMaterial::from(tan)),
-                    transform: Transform::from_xyz(1.0, 1.0, 0.0),
-                    ..default()
-                },
-                bevy_mod_picking::PickableBundle::default(),
+                Mesh3d(meshes.add(Cuboid::from_size(Vec3::splat(1.0)))),
+                MeshMaterial3d(materials.add(StandardMaterial::from(tan))),
+                Transform::from_xyz(1.0, 1.0, 0.0),
+                //bevy_mod_picking::PickableBundle::default(),
                 bevy_transform_gizmo::GizmoTransformable,
             ));
         });
 
     // light
-    commands.spawn(PointLightBundle {
-        transform: Transform::from_xyz(4.0, 8.0, 4.0),
-        ..Default::default()
-    });
+    commands.spawn((PointLight::default(),
+        Transform::from_xyz(4.0, 8.0, 4.0),
+    ));
     // camera
     commands.spawn((
-        Camera3dBundle {
-            transform: Transform::from_xyz(2.0, 2.5, 5.0).looking_at(Vec3::ZERO, Vec3::Y),
-            ..Default::default()
-        },
-        bevy_transform_gizmo::GizmoPickSource::default(),
+        Camera3d::default(),
+        Transform::from_xyz(2.0, 2.5, 5.0).looking_at(Vec3::ZERO, Vec3::Y),
+        GizmoPickSource,
     ));
 }

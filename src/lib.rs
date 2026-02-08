@@ -1,8 +1,10 @@
 #![allow(clippy::type_complexity)]
 
 use bevy::asset::load_internal_asset;
-use bevy::picking::backend::PointerHits;
+use bevy::picking::backend::{HitData, PointerHits};
 use bevy::picking::focus::PickingInteraction;
+use bevy::picking::pointer::PointerId;
+use bevy::window::PrimaryWindow;
 use bevy::{prelude::*, render::camera::Projection, transform::TransformSystem};
 use gizmo_material::GizmoMaterial;
 use mesh::{RotationGizmo, ViewTranslateGizmo};
@@ -87,7 +89,6 @@ impl Plugin for TransformGizmoPlugin {
         .insert_resource(GizmoSystemsEnabled(true))
         .add_plugins((
             MaterialPlugin::<GizmoMaterial>::default(),
-            //picking::GizmoPickingPlugin,
             Ui3dNormalization,
         ))
         .add_event::<TransformGizmoEvent>();
@@ -116,9 +117,9 @@ impl Plugin for TransformGizmoPlugin {
         app.add_systems(
             PostUpdate,
             (
-                drag_gizmo
-                    .in_set(TransformGizmoSystem::Drag)
-                    .before(TransformSystem::TransformPropagate),
+                //drag_gizmo
+                    //.in_set(TransformGizmoSystem::Drag)
+                    //.before(TransformSystem::TransformPropagate),
                 place_gizmo
                     .in_set(TransformGizmoSystem::Place)
                     .after(TransformSystem::TransformPropagate),
@@ -221,10 +222,10 @@ pub fn ray_from_screenspace(
 /// Updates the position of the gizmo and selected meshes while the gizmo is being dragged.
 #[allow(clippy::type_complexity)]
 fn drag_gizmo(
-    mut drag: Trigger<Pointer<Drag>>,
+    drag: Trigger<Pointer<Drag>>,
     mut ray_cast: MeshRayCast,
     pick_cam: Query<(&Camera, &GlobalTransform), With<GizmoPickSource>>,
-    mut windows: Query<&mut Window, With<PrimaryWindow>>,
+    windows: Query<&mut Window, With<PrimaryWindow>>,
     mut gizmo_mut: Query<&mut TransformGizmo>,
     mut transform_query: Query<
         (
@@ -262,9 +263,6 @@ fn drag_gizmo(
     else {
         return;
     };
-
-    let hits = ray_cast.cast_ray(picking_ray, &RayCastSettings::default());
-
     /*
         let picking_ray = if let Some(ray) = picking_camera.get_ray() {
             ray
@@ -273,6 +271,28 @@ fn drag_gizmo(
             return;
         };
     */
+
+    /*
+/// Hit data for an intersection between a ray and a mesh.
+#[derive(Debug, Clone, Reflect)]
+pub struct RayMeshHit {
+    /// The point of intersection in world space.
+    pub point: Vec3,
+    /// The normal vector of the triangle at the point of intersection. Not guaranteed to be normalized for scaled meshes.
+    pub normal: Vec3,
+    /// The barycentric coordinates of the intersection.
+    pub barycentric_coords: Vec3,
+    /// The distance from the ray origin to the intersection point.
+    pub distance: f32,
+    /// The vertices of the triangle that was hit.
+    pub triangle: Option<[Vec3; 3]>,
+    /// The index of the triangle that was hit.
+    pub triangle_index: Option<usize>,
+}
+*/
+
+    let _hits = ray_cast.cast_ray(picking_ray, &RayCastSettings::default());
+
 
     // Gizmo handle should project mouse motion onto the axis of the handle. Perpendicular motion
     // should have no effect on the handle. We can do this by projecting the vector from the handle
@@ -451,6 +471,7 @@ fn intersect_plane(ray: Ray3d, plane_normal: Vec3, plane_origin: Vec3) -> Option
     }
 }
 
+/*
 fn hover_gizmo(
     gizmo_raycast_source: Query<(Entity, &GizmoPickSource)>,
     mut gizmo_query: Query<(
@@ -468,8 +489,18 @@ fn hover_gizmo(
             warn!("There must be exactly one gizmo raycast source");
             return;
         };
-
-        if let Some((topmost_gizmo_entity, _)) = gizmo_raycast_source.get_nearest_intersection() {
+        /*
+#[derive(Debug, Clone, Reflect)]
+pub struct IntersectionData {
+    position: Vec3,
+    normal: Vec3,
+    barycentric_coord: Vec3,
+    distance: f32,
+    triangle: Option<[Vec3A; 3]>,
+    triangle_index: Option<usize>,
+}
+*/
+        if let Some((topmost_gizmo_entity, _intersection_data)) = gizmo_raycast_source.get_nearest_intersection() {
             // Only update the gizmo state if it isn't being clicked (dragged) currently.
             if *interaction != PickingInteraction::Pressed {
                 for child in children
@@ -502,6 +533,7 @@ fn hover_gizmo(
         }
     }
 }
+*/
 
 #[derive(Component)]
 pub struct RotationOriginOffset(pub Vec3);
