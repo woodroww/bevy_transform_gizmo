@@ -1,14 +1,9 @@
 #![allow(clippy::type_complexity)]
 
 use bevy::asset::load_internal_asset;
+use bevy::picking::backend::PointerHits;
+use bevy::picking::focus::PickingInteraction;
 use bevy::{prelude::*, render::camera::Projection, transform::TransformSystem};
-use bevy_mod_picking::{
-    backend::{HitData, PointerHits},
-    picking_core::PickSet,
-    prelude::{PickingInteraction, PointerId},
-    selection::{NoDeselect, PickSelection},
-};
-use bevy_mod_raycast::prelude::RaycastSystem;
 use gizmo_material::GizmoMaterial;
 use mesh::{RotationGizmo, ViewTranslateGizmo};
 use normalization::*;
@@ -17,15 +12,13 @@ mod gizmo_material;
 mod mesh;
 pub mod normalization;
 
-pub mod picking;
-
-use picking::GizmoRaycastSet;
-pub use picking::{GizmoPickSource, PickableGizmo};
-
 #[derive(Resource, Clone, Debug)]
 pub struct GizmoSystemsEnabled(pub bool);
 
 pub use normalization::Ui3dNormalization;
+
+#[derive(Component)]
+pub struct GizmoPickSource;
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone, SystemSet)]
 pub enum TransformGizmoSystem {
@@ -94,7 +87,7 @@ impl Plugin for TransformGizmoPlugin {
         .insert_resource(GizmoSystemsEnabled(true))
         .add_plugins((
             MaterialPlugin::<GizmoMaterial>::default(),
-            picking::GizmoPickingPlugin,
+            //picking::GizmoPickingPlugin,
             Ui3dNormalization,
         ))
         .add_event::<TransformGizmoEvent>();
@@ -104,6 +97,7 @@ impl Plugin for TransformGizmoPlugin {
             PreUpdate,
             (
                 update_gizmo_settings.in_set(TransformGizmoSystem::UpdateSettings),
+                /*
                 hover_gizmo
                     .in_set(TransformGizmoSystem::Hover)
                     .in_set(PickSet::Backend)
@@ -111,6 +105,7 @@ impl Plugin for TransformGizmoPlugin {
                 grab_gizmo
                     .in_set(TransformGizmoSystem::Grab)
                     .after(PickSet::Focus),
+*/
             )
                 .chain()
                 .in_set(TransformGizmoSystem::InputsSet)
@@ -145,7 +140,7 @@ impl Plugin for TransformGizmoPlugin {
 pub struct TransformGizmoBundle {
     gizmo: TransformGizmo,
     picking_interaction: PickingInteraction,
-    picking_blocker: NoDeselect,
+    //picking_blocker: NoDeselect,
     transform: Transform,
     global_transform: GlobalTransform,
     visible: Visibility,
@@ -159,7 +154,7 @@ impl Default for TransformGizmoBundle {
         TransformGizmoBundle {
             transform: Transform::from_translation(Vec3::splat(f32::MIN)),
             picking_interaction: PickingInteraction::None,
-            picking_blocker: NoDeselect,
+            //picking_blocker: NoDeselect,
             visible: Visibility::Hidden,
             inherited_visibility: InheritedVisibility::default(),
             view_visibility: ViewVisibility::default(),
@@ -203,9 +198,15 @@ struct InitialTransform {
     rotation_offset: Vec3,
 }
 
+#[derive(Component)]
+pub struct PickSelection {
+    pub is_selected: bool,
+}
+
 /// Updates the position of the gizmo and selected meshes while the gizmo is being dragged.
 #[allow(clippy::type_complexity)]
 fn drag_gizmo(
+    mut trigger: Trigger<Pointer<Drag>>,
     pick_cam: Query<&GizmoPickSource>,
     mut gizmo_mut: Query<&mut TransformGizmo>,
     mut transform_query: Query<
